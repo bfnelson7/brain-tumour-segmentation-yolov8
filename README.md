@@ -1,6 +1,6 @@
 # Brain Tumour Segmentation from MRI
 
-Instance segmentation and classification of three brain tumour types in MRI scans using YOLOv8, trained on a laptop CPU.
+Instance segmentation and classification of three brain tumour types in MRI scans using YOLOv8n-seg. Mask mAP50 of 0.927 on a held-out test set, trained on a laptop CPU.
 
 ## Problem
 
@@ -22,11 +22,22 @@ Annotation was done by hand in CVAT using polygonal masks rather than bounding b
 
 YOLOv8n-seg, fine tuned from the pretrained checkpoint. 30 epochs, 640 pixel input, batch size 32.
 
-The nano variant was not a default. Training ran on CPU and took 16.4 hours for 30 epochs, which is the constraint the whole design sits inside. The intended deployment setting is a hospital without dedicated GPU hardware, and a model that cannot be trained or served on ordinary machines does not reach the people it is for. The question this answers is whether the smallest variant is good enough, not how high accuracy can be pushed.
+The nano variant was not a default. Training ran on CPU and took 16.4 hours, which is the constraint the whole design sits inside. The intended deployment setting is a hospital without dedicated GPU hardware, and a model that cannot be trained or served on ordinary machines does not reach the people it is for. The question this answers is whether the smallest variant is good enough, not how high accuracy can be pushed.
 
 Full hyperparameters are in `results/args.yaml` and the per-epoch history in `results/results.csv`.
 
 ## Results
+
+Evaluated on the held-out test set of 306 images. Segmentation average precision at IoU 0.5:
+
+| Class | mAP50 |
+|---|---|
+| Glioma | 0.833 |
+| Meningioma | 0.980 |
+| Pituitary | 0.968 |
+| All classes | 0.927 |
+
+![Precision-recall curve by class](figures/mask_pr_curve.png)
 
 On the validation set at epoch 30, from `results/results.csv`:
 
@@ -37,27 +48,37 @@ On the validation set at epoch 30, from `results/results.csv`:
 | mAP50 | 0.925 | 0.924 |
 | mAP50-95 | 0.652 | 0.659 |
 
-Per class on the held-out test set:
+Losses fall and metrics rise across all 30 epochs, with validation tracking training throughout and no sign of the two curves separating.
 
-| Class | Precision | Recall |
-|---|---|---|
-| Glioma | 85.7% | 76.1% |
-| Meningioma | 93.6% | 98.3% |
-| Pituitary | 90.8% | 92.9% |
+![Training and validation curves](figures/training_curves.png)
 
-Averaging those per-class figures without weighting by frequency gives precision 90.0% and recall 89.1%, which is the headline pair quoted for this project.
+## What the output looks like
 
-Training curves, precision-recall curves, confusion matrices, and a ground truth against prediction comparison are in `figures/`.
+Ground truth masks first, model predictions second, on the same images.
+
+![Ground truth annotations](figures/predictions_ground_truth.jpg)
+
+![Model predictions with confidence scores](figures/predictions_model.jpg)
+
+Confidence scores run from 0.37 to 0.9, and one image in the panel receives no detection at all. Both are left visible rather than replaced with a cleaner selection.
 
 ## Where it falls short
 
-Glioma recall is 76%, so roughly a quarter are missed. In a diagnostic aid a false negative costs far more than a false positive, which makes this the number that matters and the one that is weakest. Gliomas have the most diffuse boundaries of the three classes and my own annotations were least confident there, so I expect the ceiling sits in the labels rather than the architecture.
+Every weakness in this model is glioma, and it runs in both directions at once.
 
-Mask mAP50-95 of 0.652 against mAP50 of 0.925 points the same way. The model finds the tumour reliably and places its boundary loosely, which is the signature of noisy masks rather than an underpowered model.
+![Normalised confusion matrix](figures/confusion_matrix_normalized.png)
 
-Two things would separate those explanations. Having the annotations reviewed by someone with clinical imaging training would establish how much of the error is mine. Training a larger YOLOv8 variant on the same labels would establish how much is the model. Without both, the honest statement is that 76% glioma recall is a floor on this dataset as annotated, not a property of the method.
+Gliomas are missed. 15% of true gliomas are predicted as background, meaning no detection at all. In a diagnostic aid a missed tumour costs far more than a false alarm, so this is the number that matters most and it is the worst one here.
 
-A third limitation is the single run. Every figure here comes from one training run with `seed: 0`, so none of them carry an error bar. At 16.4 hours per run on CPU, repeated runs were not available to me.
+Gliomas are also seen where they are not. Of all false positive detections, 71% are glioma predictions against background, against 19% pituitary and 10% meningioma. Glioma mAP50 of 0.833 sits well below the 0.980 and 0.968 of the other two classes for this reason rather than through any single failure mode.
+
+My read is that the ceiling is in the labels rather than the architecture. Gliomas have the most diffuse boundaries of the three classes and my own annotations were least confident there, which would produce exactly this pattern: an uncertain class boundary makes the model both hesitant on true cases and loose on background.
+
+Mask mAP50-95 of 0.652 against mAP50 of 0.925 points the same way. The model finds tumours reliably and places their boundaries loosely, which is the signature of noisy masks rather than an underpowered model.
+
+Two things would separate those explanations. Having the annotations reviewed by someone with clinical imaging training would establish how much of the error is mine. Training a larger YOLOv8 variant on the same labels would establish how much is the model. Without both, the honest statement is that glioma performance is a floor on this dataset as annotated, not a property of the method.
+
+One further limitation. Every figure here comes from a single run with `seed: 0`, so none of them carry an error bar. At 16.4 hours per run on CPU, repeated runs were not available to me.
 
 ## Running this
 
@@ -86,7 +107,7 @@ data.yaml              dataset configuration and class names
 train_MRI.py           fine tuning run
 test_MRI.py            validation and single image inference
 img_test.py            batch inference over the test set and segmentation metrics
-figures/               training curves, PR curves, confusion matrices, predictions
+figures/               PR curve, training curves, predictions, confusion matrix
 results/results.csv    per-epoch metrics from the training run
 results/args.yaml      full hyperparameter record
 ```
