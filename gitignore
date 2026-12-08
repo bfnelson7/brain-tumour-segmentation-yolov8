@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+.ipynb_checkpoints/
+venv/
+.venv/
+
+# dataset
+images/
+labels/
+
+# training and inference output
+runs/
+Brain_Seg_test_results/
+Brain_Segmentation_eval/
+*.pt

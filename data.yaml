@@ -1,0 +1,10 @@
+# `path` is relative to the Ultralytics datasets_dir, which the scripts in
+# this repository point at the repository root. If you invoke Ultralytics
+# from the CLI instead, replace this with an absolute path to the repository.
+path: .
+train: images/train
+val: images/val
+test: images/test
+
+nc: 3
+names: ['Glioma', 'Meningioma', 'Pituitary']
